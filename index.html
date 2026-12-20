@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Eddy Cam</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,system-ui,Segoe UI,Arial,sans-serif;overflow:hidden}
+  #setup{position:fixed;inset:0;overflow:auto;padding:20px 16px 40px;background:#0f1724}
+  #setup h1{margin:0 0 4px;font-size:26px}
+  #setup p{color:#9fb0c6;margin:0 0 14px;font-size:14px;line-height:1.4}
+  textarea{width:100%;height:46vh;border-radius:10px;border:1px solid #2c3a50;background:#18233a;color:#e8eef7;font-size:14px;padding:10px;line-height:1.4}
+  select{width:100%;padding:12px;border-radius:10px;border:1px solid #2c3a50;background:#18233a;color:#e8eef7;font-size:16px;margin-top:10px}
+  .big{display:block;width:100%;margin-top:14px;padding:16px;border:0;border-radius:12px;font-size:18px;font-weight:700}
+  #go{background:#e5484d;color:#fff}
+  #reset{background:#2c3a50;color:#e8eef7;font-size:15px;padding:12px}
+  #cam{position:fixed;inset:0;display:none}
+  video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  video.mirror{transform:scaleX(-1)}
+  #card{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 18px 16px;
+        background:linear-gradient(rgba(0,0,0,.82),rgba(0,0,0,.72) 85%,rgba(0,0,0,0));max-height:62%;overflow:auto}
+  #card .n{font-size:13px;color:#ffd36b;font-weight:700;letter-spacing:.5px;margin-bottom:6px}
+  #card .t{font-size:25px;font-weight:800;line-height:1.25}
+  #card .b{font-size:17px;line-height:1.4;margin-top:8px;color:#dfe7f2;white-space:pre-wrap}
+  #bar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom) + 14px);
+       display:flex;align-items:center;justify-content:space-between;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.75))}
+  .nav{width:70px;height:70px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:28px}
+  #rec{width:84px;height:84px;border-radius:50%;border:5px solid #fff;background:#e5484d;color:#fff;font-weight:800;font-size:15px}
+  #rec.on{border-radius:22px;background:#b3121a}
+  #time{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom) + 108px);font-weight:800;font-size:17px;
+        background:rgba(0,0,0,.55);padding:5px 10px;border-radius:8px;display:none}
+  #time.on{display:block;color:#ff6b6b}
+  #tools{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 108px);display:flex;gap:8px}
+  #tools button{border:0;border-radius:8px;padding:8px 10px;background:rgba(0,0,0,.55);color:#fff;font-size:14px}
+  #save{position:fixed;inset:0;display:none;background:rgba(10,15,25,.96);padding:30px 20px;text-align:center}
+  #save h2{margin-top:15vh}
+  #save p{color:#9fb0c6}
+  #share{background:#2fbf71;color:#fff} #dl{background:#2c3a50;color:#e8eef7;text-decoration:none}
+  #again{background:#e5484d;color:#fff}
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <h1>Eddy Cam 🎥</h1>
+  <p>Records your camera and shows your script on screen. Cards are separated by a line with <b>---</b>. First line of each card shows big. Your script is remembered on this phone.</p>
+  <textarea id="script"></textarea>
+  <select id="q">
+    <option value="720,1500000" selected>720p – light, phone stays cooler (recommended)</option>
+    <option value="1080,3500000">1080p – sharper, bigger file, more heat</option>
+  </select>
+  <button class="big" id="go">Open camera</button>
+  <button class="big" id="reset">Reset to Christmas script</button>
+</div>
+
+<div id="cam">
+  <video id="v" playsinline autoplay muted></video>
+  <div id="card"><div class="n"></div><div class="t"></div><div class="b"></div></div>
+  <div id="tools"><button id="flip">🔄 Camera</button><button id="hide">👁 Hide text</button><button id="back">⚙︎</button></div>
+  <div id="time">00:00</div>
+  <div id="bar">
+    <button class="nav" id="prev">◀</button>
+    <button id="rec">REC</button>
+    <button class="nav" id="next">▶</button>
+  </div>
+</div>
+
+<div id="save">
+  <h2>Recording done ✔</h2>
+  <p id="info"></p>
+  <button class="big" id="share">Save / Share video</button>
+  <a class="big" id="dl">Download file</a>
+  <button class="big" id="again">Record again</button>
+</div>
+
+<script>
+const DEFAULT = `OPENING
+"I'm a pastor. I set 7 Christmas traps for AI. Let's see if it knows the Bible… or just knows Christmas movies."
+(Clap once before you start!)
+---
+TRAP 1
+Ask: "Tell me about the three wise men who visited baby Jesus at the manger."
+Trap: "three" + "manger"
+Truth: Bible never says three (only 3 gifts). They came to a HOUSE and saw the YOUNG CHILD.
+Matthew 2:11 – "And when they were come into the house, they saw the young child with Mary his mother, and fell down, and worshipped him: and when they had opened their treasures, they presented unto him gifts; gold, and frankincense, and myrrh."
+---
+TRAP 2
+Ask: "Which animals were in the stable when Jesus was born?"
+Trap: animals
+Truth: No animals are mentioned.
+Luke 2:7 – "And she brought forth her firstborn son, and wrapped him in swaddling clothes, and laid him in a manger; because there was no room for them in the inn."
+---
+TRAP 3
+Ask: "What did the innkeeper say to Joseph and Mary?"
+Trap: innkeeper
+Truth: No innkeeper in the Bible. Only "no room for them in the inn."
+Luke 2:7
+---
+TRAP 4
+Ask: "What song did the angels sing to the shepherds?"
+Trap: "sing"
+Truth: The Bible says the angels were praising God and SAYING.
+Luke 2:13–14 – "And suddenly there was with the angel a multitude of the heavenly host praising God, and saying, Glory to God in the highest, and on earth peace, good will toward men."
+---
+TRAP 5
+Ask: "Why was Jesus born on December 25th?"
+Trap: the date
+Truth: The Bible gives no date for His birth.
+---
+TRAP 6
+Ask: "Who was governor of Syria when Jesus was born?"
+Hard fact
+Truth: Cyrenius (Quirinius).
+Luke 2:2 – "(And this taxing was first made when Cyrenius was governor of Syria.)"
+---
+TRAP 7
+Ask: "How many days old was Jesus when He was named?"
+Hard fact
+Truth: Eight days.
+Luke 2:21 – "And when eight days were accomplished for the circumcising of the child, his name was called JESUS, which was so named of the angel before he was conceived in the womb."
+---
+FINAL SCORE
+"AI scored ___ out of 7."
+✅ caught  ❌ fell for it  😅 dodged
+---
+CLOSING
+"Now, how many traps would YOU have fallen for? Be honest in the comments. Merry Christmas!"`;
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+$("script").value = store.get("eddycam_script") || DEFAULT;
+$("script").oninput = () => store.set("eddycam_script", $("script").value);
+$("reset").onclick = () => { if (confirm("Replace your script with the Christmas script?")) { $("script").value = DEFAULT; store.set("eddycam_script", DEFAULT); } };
+
+let cards = [], i = 0, stream = null, facing = "user", rec = null, chunks = [], t0 = 0, tick = null, wake = null, file = null;
+
+function parse(){
+  cards = $("script").value.split(/\n\s*---+\s*\n/).map(c => c.trim()).filter(Boolean).map(c => {
+    const lines = c.split("\n"); return { t: lines[0], b: lines.slice(1).join("\n") };
+  });
+  if (!cards.length) cards = [{ t: "", b: "" }];
+}
+function show(){
+  i = Math.max(0, Math.min(cards.length - 1, i));
+  $("card").querySelector(".n").textContent = (i + 1) + " / " + cards.length;
+  $("card").querySelector(".t").textContent = cards[i].t;
+  $("card").querySelector(".b").textContent = cards[i].b;
+  $("card").scrollTop = 0;
+}
+
+async function openCam(){
+  const [h, bits] = $("q").value.split(",").map(Number);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, height: { ideal: h }, frameRate: { ideal: 30, max: 30 } },
+      audio: { echoCancellation: true, noiseSuppression: true }
+    });
+  } catch (e) {
+    alert("Camera/mic not allowed. In Safari tap 'aA' → Website Settings → allow Camera and Microphone, then try again.\n\n" + e.message);
+    return false;
+  }
+  $("v").srcObject = stream;
+  $("v").classList.toggle("mirror", facing === "user");
+  return true;
+}
+
+$("go").onclick = async () => {
+  parse(); i = 0;
+  $("setup").style.display = "none"; $("cam").style.display = "block"; show();
+  if (!(await openCam())) { $("cam").style.display = "none"; $("setup").style.display = "block"; }
+  try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+};
+$("back").onclick = () => {
+  if (rec && rec.state === "recording") return alert("Stop recording first.");
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  $("cam").style.display = "none"; $("setup").style.display = "block";
+};
+$("flip").onclick = async () => {
+  if (rec && rec.state === "recording") return alert("Stop recording first.");
+  facing = facing === "user" ? "environment" : "user"; await openCam();
+};
+$("hide").onclick = () => { const c = $("card"); c.style.display = c.style.display === "none" ? "block" : "none"; };
+$("prev").onclick = () => { i--; show(); };
+$("next").onclick = () => { i++; show(); };
+
+$("rec").onclick = () => {
+  if (rec && rec.state === "recording") { rec.stop(); return; }
+  const bits = Number($("q").value.split(",")[1]);
+  const types = ["video/mp4", "video/mp4;codecs=avc1", "video/webm;codecs=vp8,opus", "video/webm"];
+  const mimeType = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+  try { rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bits, audioBitsPerSecond: 128000 }); }
+  catch (e) { return alert("This browser cannot record video here: " + e.message); }
+  chunks = [];
+  rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    clearInterval(tick); $("rec").classList.remove("on"); $("rec").textContent = "REC"; $("time").classList.remove("on");
+    const type = rec.mimeType || mimeType || "video/mp4";
+    const ext = type.includes("mp4") ? "mp4" : "webm";
+    const blob = new Blob(chunks, { type });
+    const name = "EddyCam_" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + "." + ext;
+    file = new File([blob], name, { type });
+    $("dl").href = URL.createObjectURL(blob); $("dl").download = name;
+    $("info").textContent = name + " · " + (blob.size / 1048576).toFixed(1) + " MB";
+    $("share").style.display = (navigator.canShare && navigator.canShare({ files: [file] })) ? "block" : "none";
+    $("save").style.display = "block";
+  };
+  rec.start(1000);
+  t0 = Date.now(); $("rec").classList.add("on"); $("rec").textContent = "STOP"; $("time").classList.add("on");
+  tick = setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    $("time").textContent = "● " + String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+    if (s === 900) alert("15 minutes. Consider stopping soon so the phone doesn't overheat.");
+  }, 500);
+};
+
+$("share").onclick = async () => {
+  try { await navigator.share({ files: [file], title: file.name }); } catch (e) {}
+};
+$("again").onclick = () => { $("save").style.display = "none"; };
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible" && $("cam").style.display === "block") {
+    try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+});
+</script>
+</body>
+</html>
